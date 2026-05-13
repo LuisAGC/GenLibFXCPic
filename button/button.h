@@ -1,113 +1,119 @@
 #ifndef BUTTON_H
-#define	BUTTON_H
+#define BUTTON_H
 
-#include<stdint.h>
+#include <stdint.h>
 #include <stdbool.h>
 
-#ifdef	__cplusplus
+#ifdef __cplusplus
 extern "C" {
-#endif /* __cplusplus */ 
-  
-    // Forward declaration of the struct type
+#endif /* __cplusplus */
+
+    /* Forward declaration of the struct type */
     typedef struct ButtonStruct Button;
-    
-    // Typedefs for struct function pointers
-	// State machine current state function type declaration
-    typedef void (*ButtonStateFn)(Button *me);
+
+    /* Callback function type declarations */
     typedef bool (*ButtonPhyStateFn)(void);
-    typedef void (*ButtonPressFn)(void);
-    typedef void (*ButtonReleaseFn)(void);
-    
-    // Definition of the Button struct
+    typedef void (*ButtonCallbackFn)(void);
+
+    /**
+     * Internal FSM states.
+     *
+     * Transitions:
+     *   IDLE           -> DEBOUNCE_PRESS  : physical press detected
+     *   DEBOUNCE_PRESS -> IDLE            : released during debounce (bounce)
+     *   DEBOUNCE_PRESS -> PRESSED         : stable press (ticks >= stabilizationTicks)
+     *   PRESSED        -> WAIT_RELEASE    : released (short press) or long threshold reached
+     *   WAIT_RELEASE   -> IDLE            : physical release detected
+     */
+    typedef enum {
+        BUTTON_STATE_IDLE = 0,       /**< Waiting for a press */
+        BUTTON_STATE_DEBOUNCE_PRESS, /**< Debouncing after initial press */
+        BUTTON_STATE_PRESSED,        /**< Stable press, counting hold time */
+        BUTTON_STATE_WAIT_RELEASE    /**< Waiting for physical release after event */
+    } ButtonState;
+
+    /**
+     * Configuration parameters passed to Button_Init().
+     * All pointer members must remain valid for the lifetime of the Button instance.
+     *
+     * @note Timing: stabilizationTicks and longPressTicks are expressed in ticks.
+     *       If Button_Tick() is called every 1 ms then stabilizationTicks = 20
+     *       means a 20 ms debounce window.
+     *
+     * @note Electrical convention: getPhysicalState must return true when the
+     *       button is physically pressed.
+     *
+     * @note Callback behavior:
+     *       - onShortPress fires when the button is released before longPressTicks.
+     *       - onLongPress  fires once when hold time reaches longPressTicks while
+     *         still pressed.
+     *       - onRelease    fires after both short and long press, once the button
+     *         is physically released.
+     *       Any callback pointer may be NULL to disable it.
+     */
+    typedef struct {
+        ButtonPhyStateFn getPhysicalState;  /**< Required: returns true when pressed */
+        ButtonCallbackFn onShortPress;      /**< Called on short press (may be NULL) */
+        ButtonCallbackFn onLongPress;       /**< Called on long press (may be NULL) */
+        ButtonCallbackFn onRelease;         /**< Called on release (may be NULL) */
+        uint16_t stabilizationTicks;        /**< Debounce threshold (>= 1 recommended) */
+        uint16_t longPressTicks;            /**< Long-press threshold */
+    } ButtonConfig;
+
+    /**
+     * Button instance struct.
+     * Declare instances with static or global storage — do not allocate on the heap.
+     * All fields prefixed with an underscore are internal; do not modify them directly.
+     */
     struct ButtonStruct {
-        ButtonPhyStateFn getButtonPhysicalStateCallbackFn;
-        ButtonStateFn currentStateFn;
-        ButtonPressFn buttonShortPressCallbackFn;
-        ButtonPressFn buttonLongPressCallbackFn;
-        ButtonReleaseFn buttonReleasedCallbackFn;
-        uint16_t currentTicks;
-        uint16_t stabilizationTicks;
-        uint16_t longPressTicks;
+        /* --- configuration (set by Button_Init, treat as read-only) --- */
+        ButtonPhyStateFn _getPhysicalState;
+        ButtonCallbackFn _onShortPress;
+        ButtonCallbackFn _onLongPress;
+        ButtonCallbackFn _onRelease;
+        uint16_t         _stabilizationTicks;
+        uint16_t         _longPressTicks;
+
+        /* --- runtime state (internal) --- */
+        uint16_t    _currentTicks;
+        ButtonState _state;
     };
-    
-    // State machine/Lifecycle function forward declarations
-	// Should not be called outside of the state machine lifecycle
-    
+
     /**
-    *  
-    * This function executes constantly until the physical state of the button 
-    * is changed to pressed or true.
-    * Once the button is pressed, the currentStateFn pointer will change to
-    * Button_Pressed_Unstable
-    * 
-    */
-    void Button_Idle(Button *me);
-    
+     * Initialize a Button instance.
+     *
+     * Must be called before Button_Tick(). Calling it on an already-running
+     * instance resets the FSM to IDLE without firing any callbacks.
+     *
+     * @param me     Non-NULL pointer to a Button instance.
+     * @param config Non-NULL pointer to a filled ButtonConfig.
+     *               config->getPhysicalState must not be NULL.
+     */
+    void Button_Init(Button *me, const ButtonConfig *config);
+
     /**
-    * 
-    * This function will update the ticks of the struct by one each time it's called.
-    * If the physical state of the button is false or released the currentStateFn 
-    * variable will be changed back to Button_Idle because the button is still bouncing
-    * and the currentTicks variable will be set to 0.
-    * 
-    * Once the bouncing stops and if the amount of currentTicks is greater than the 
-    * value of the stabilizationTicks, the value of currentTicks will be set to zero
-    * and currentStateFn will be changed to Button_Pressed_Stable
-    * 
-    */
-    void Button_Pressed_Unstable(Button *me);
-    
+     * Drive the button FSM one tick forward.
+     *
+     * Call this function periodically at a fixed interval (e.g. from a timer
+     * ISR or a 1 ms task). The interval determines the time base for
+     * stabilizationTicks and longPressTicks.
+     *
+     * @param me Non-NULL pointer to an initialized Button instance.
+     */
+    void Button_Tick(Button *me);
+
     /**
-    * 
-    * This function will update the ticks of the struct by one each time it's called.
-    * This function will determine if the press of the button is a long or short one.
-    *  
-    * if the button is released while the value of currentTicks is less than or equal to
-    * longPressTicks then currentStateFn will be changed to Button_ShortPress, otherwise
-    * if the value of currentTicks is greater than longPressTicks then currentStateFn
-    * will be set to Button_LongPress
-    * 
-    */
-    void Button_Pressed_Stable(Button *me);
-    
-    /**
-    * 
-    * This function will execute the callback set to buttonShortPressCallbackFn and
-    * then change currentStateFn to Button_Reset
-    * 
-    */
-    void Button_ShortPress(Button *me);
-    
-    /**
-    * 
-    * This function will execute the callback set to buttonLongPressCallbackFn and
-    * then change currentStateFn to Button_Reset
-    * 
-    */
-    void Button_LongPress(Button *me);
-    
-    /**
-    * 
-    * This function will set currentTicks back to 0 then execute the callback set 
-    * to buttonReleasedCallbackFn and finally change currentStateFn to Button_Idle
-    * only if the button is already released, otherwise it will do nothing
-    * 
-    */
-    void Button_Reset(Button *me);
-    
-    // State machine tick function, should be executed constantly (i.e. Each time a timing event occurs)
-    /**
-    * 
-    * This function will execute the function to which currentStateFn is pointing to.
-    * This can be thought as the "heartbeat" or "clock" of the state machine,
-    * so it should be run constantly.
-    * 
-    */ 
-    void Button_Ticker(Button *me);
-    
-#ifdef	__cplusplus
+     * Force the FSM back to IDLE immediately, without firing any callbacks.
+     *
+     * Useful for handling power-save wake-up or module re-initialisation.
+     *
+     * @param me Non-NULL pointer to an initialized Button instance.
+     */
+    void Button_ForceReset(Button *me);
+
+#ifdef __cplusplus
 }
 #endif /* __cplusplus */
 
-#endif /* BUTTON_H */	
+#endif /* BUTTON_H */
 
