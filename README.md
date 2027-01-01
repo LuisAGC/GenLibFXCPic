@@ -11,7 +11,7 @@ GenLibFXCPic is a collection of reusable embedded C modules for PIC and other ba
 | [`led/`](led/) | LED state machine supporting on, off, toggle, and finite or indefinite pulse events |
 | [`clicker/`](clicker/) | Single-, double-, and triple-click recognition state machine |
 | [`keypad/`](keypad/) | Debounced keypad scanner that reports the physical key through a callback |
-| [`at_command_parser/`](at_command_parser/) | Character-by-character parser for commands, modifiers, and numeric data |
+| [`at_command_parser/`](at_command_parser/) | Character-by-character parser for commands, modifiers, and numeric data; currently requires a matching `at_commands.h` definition, not included by this repository |
 | [`i2c_lcd_dma/`](i2c_lcd_dma/) | Buffered I2C 4-bit LCD API that accumulates characters and commands for the target firmware to send |
 | [`PCD8544/`](PCD8544/) | PCD8544/Nokia 5110 display driver with user-provided SPI, GPIO, reset, and chip-select functions |
 
@@ -21,7 +21,26 @@ Include the module's public header in application code and compile its matching 
 
 ```c
 #include "button/button.h"
-#include "led/led.h"
+
+static bool ReadButton(void)
+{
+    return GPIO_ReadButton();
+}
+
+static void OnShortPress(void) { /* handle short press */ }
+
+static Button button;
+
+void App_Init(void)
+{
+    const ButtonConfig config = {
+        .getPhysicalState = ReadButton,
+        .onShortPress = OnShortPress,
+        .stabilizationTicks = 20,
+        .longPressTicks = 1000,
+    };
+    Button_Init(&button, &config);
+}
 ```
 
 Hardware-facing modules receive hardware access through callbacks or externally implemented functions. Supply your MCU-specific GPIO, SPI, I2C, timer, or interrupt code when initializing or configuring the module.
@@ -41,7 +60,7 @@ Configure the timer and module separately: for example, a `20`-tick stabilizatio
 
 ## Repository Conventions
 
-- Modules are generally small, self-contained C99-compatible units with C++ guards.
+- Modules are generally small, self-contained C units with C++ guards.
 - Most state machines are intended to be called periodically from a timer task or interrupt service routine.
 - Heap allocation is not assumed by the library at repository level.
 - An RTOS is not required; application timer callbacks or tasks supply the module heartbeat.
