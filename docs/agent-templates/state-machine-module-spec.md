@@ -74,7 +74,7 @@
 
 ## Approval checkpoint
 
-- **Approved:** no
+Approved: no
 - **Approved by:**
 - **Date:**
 - **Notes and changes requested:**
