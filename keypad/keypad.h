@@ -7,38 +7,80 @@
 #ifdef	__cplusplus
 extern "C" {
 #endif /* __cplusplus */
-    
+
+    /**
+     * Type used to identify a physical key.
+     *
+     * Override KEYPAD_TYPE before including this header when the keypad
+     * hardware needs a larger or application-specific key identifier.
+     */
     #ifndef KEYPAD_TYPE
     #define KEYPAD_TYPE uint8_t
     #endif
-    
-    // Forward declaration of the struct type
+
+    /* Forward declaration of the keypad instance type */
     typedef struct KeypadStruct Keypad;
-    
-    // typedefs for struct function pointers
+
+    /**
+     * State-handler function called once per tick.
+     * State handlers manage transitions and must not be called directly.
+     */
     typedef void (*KeypadStateFn)(Keypad *me);
+
+    /**
+     * Reads the currently asserted physical key.
+     *
+     * Return 0 when no key is pressed. All nonzero values are key identifiers.
+     */
     typedef KEYPAD_TYPE (*KeypadPhyStateFn)(void);
+
+    /**
+     * Called once when a debounced key press becomes stable.
+     *
+     * @param keyPressed The stable nonzero key identifier.
+     */
     typedef void (*KeyPressFn)(KEYPAD_TYPE keyPressed);
-    
+
+    /**
+     * A keypad state-machine instance.
+     *
+     * Declare instances with static or global storage. Initialize all public
+     * fields before calling Keypad_Ticker().
+     */
     struct KeypadStruct {
-        KeypadStateFn currentStateFn;
-        KeypadPhyStateFn getKeypadPhysicalStateFn;
-        KeyPressFn keyPressCallbackFn;
-        KEYPAD_TYPE lastKeyPressed;
-        uint16_t currentTicks;
-        uint16_t stabilizationTicks;
+        KeypadStateFn currentStateFn;             /**< Internal current state handler */
+        KeypadPhyStateFn getKeypadPhysicalStateFn; /**< Required hardware read callback */
+        KeyPressFn keyPressCallbackFn;             /**< Required stable-press callback */
+        KEYPAD_TYPE lastKeyPressed;                /**< Stable key candidate or 0 */
+        uint16_t currentTicks;                     /**< Internal debounce tick count */
+        uint16_t stabilizationTicks;               /**< Debounce threshold in ticks */
     };
-    
-    // State machine/Lifecycle function forward declarations, never to be called outside
-    
+
+    /**
+     * Internal lifecycle handlers. Applications must not call these directly;
+     * use Keypad_Ticker() to drive the state machine.
+     */
+    void Keypad_Idle(Keypad *me);
     void Keypad_Scan(Keypad *me);
     void Keypad_Pressed_Unstable(Keypad *me);
     void Keypad_Pressed_Stable(Keypad *me);
     void Keypad_Reset(Keypad *me);
-    
-    // State machine tick function, should be executed constantly (i.e. Each time a timing event occurs) 
+
+    /**
+     * Drive the keypad FSM one tick forward.
+     *
+     * Call periodically at a fixed interval (for example, from a timer ISR or
+     * task). The interval determines the time base for stabilizationTicks.
+     *
+     * @param me Pointer to an initialized Keypad instance.
+     *
+     * @pre me is non-NULL.
+     * @pre currentStateFn, getKeypadPhysicalStateFn, and
+     *      keyPressCallbackFn are initialized.
+     * @pre lastKeyPressed and currentTicks are initialized to 0.
+     */
     void Keypad_Ticker(Keypad *me);
-    
+
 
 #ifdef	__cplusplus
 }
