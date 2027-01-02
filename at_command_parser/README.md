@@ -6,8 +6,10 @@ Character-by-character AT command parser for embedded C (C99+). The parser consu
 
 - **Streaming parser** - feed one character per call
 - **Finite-state parsing** - prefix, command, modifier, and numeric data stages
+- **Table-driven command matching** - plain-text command names with per-command metadata
 - **Parsed-command callback** - delivers command index, modifier index, and data array
 - **Error callback** - called on invalid syntax
+- **Optional status polling** - one-byte API can return `in progress` / `parsed` / `error`
 - **C++ compatible** - parser header guarded with `extern "C"`
 
 ## Files
@@ -26,10 +28,12 @@ Expected definitions:
 
 - `AT_COMMAND_LIST_MAX_SIZE`
 - `AT_MODIFIER_LIST_MAX_SIZE`
-- `AT_COMMAND_CHAR_LENGTH_MAX_SIZE`
-- `AT_COMMAND_CHAR_LENGTH_MIN_SIZE`
-- `AT_Initial`
-- `AT_CommandList[]`
+- `AT_ModifierAssign`, `AT_ModifierQuery` (modifier enum values)
+- `ATCommandDefinition` table entries in `AT_CommandList[]`:
+  - `name`
+  - `minArguments`
+  - `maxArguments`
+  - `allowedModifiersMask`
 - `AT_ModifierList[]`
 
 ## Public Structures
@@ -55,12 +59,24 @@ void AT_Ticker(ATCommandParser *me, ATCharacter currentCharacter);
 
 Feeds one input character to the parser state machine.
 
+### `AT_TickerWithStatus()`
+
+```c
+ATParserStatus AT_TickerWithStatus(ATCommandParser *me, ATCharacter currentCharacter);
+```
+
+Feeds one input character and returns:
+
+- `AT_ParserStatusInProgress`
+- `AT_ParserStatusParsed`
+- `AT_ParserStatusError`
+
 ## Expected Input Shape
 
 Supported frame format:
 
 ```text
-AT<COMMAND><MODIFIER><DATA>\r or \n
+AT[+]<COMMAND><MODIFIER><DATA>\r or \n
 ```
 
 Examples (depending on your command table):
@@ -80,6 +96,17 @@ Assign callbacks before use:
 
 - `atCommandParserSingleton.callbackFn`
 - `atCommandParserSingleton.errorCallbackFn`
+
+or initialize explicitly:
+
+```c
+ATCommandParserConfig config = {
+    .callbackFn = OnParsed,
+    .errorCallbackFn = OnError,
+    .parsedCommand = &atCommandSingleton
+};
+AT_Parser_Init(&atCommandParserSingleton, &config);
+```
 
 ## Usage Example
 
@@ -103,7 +130,8 @@ void UART_RxByte(char c)
 
 ## Limits
 
-- Internal character buffer: `AT_BYTES_BUFFER_MAX_SIZE` (32)
+- Command token length: `AT_COMMAND_TOKEN_MAX_SIZE` (16)
+- Number token length: `AT_NUMBER_TOKEN_MAX_SIZE` (8)
 - Data slots per command: `AT_DATA_MAX_SIZE` (10)
 
 ## Requirements

@@ -10,24 +10,43 @@
 extern "C" {
 #endif
 
-    #define AT_BYTES_BUFFER_MAX_SIZE 32
+    #define AT_COMMAND_TOKEN_MAX_SIZE 16
+    #define AT_NUMBER_TOKEN_MAX_SIZE 8
     #define AT_DATA_MAX_SIZE 10
 
     typedef struct ATCommandParserStruct ATCommandParser;
     typedef struct ATCommandStruct ATCommand;
     typedef char ATCharacter;
 
+    typedef enum {
+        AT_ParserStatusInProgress = 0,
+        AT_ParserStatusParsed,
+        AT_ParserStatusError
+    } ATParserStatus;
+
     typedef void (*ATCommandParserStateFn)(ATCommandParser *me, ATCharacter currentCharacter);
     typedef void (*ATCommandParsedCallbackFn)(ATCommand *command);
     typedef void (*ATCommandErrorCallbackFn)(void);
+
+    typedef struct {
+        ATCommandParsedCallbackFn callbackFn;
+        ATCommandErrorCallbackFn errorCallbackFn;
+        ATCommand *parsedCommand;
+    } ATCommandParserConfig;
 
     struct ATCommandParserStruct {
         ATCommandParserStateFn currentState;
         ATCommandParsedCallbackFn callbackFn;
         ATCommandErrorCallbackFn errorCallbackFn;
         ATCommand *parsedCommand;
-        ATCharacter buffer[AT_BYTES_BUFFER_MAX_SIZE];
-        uint8_t bufferIndex;
+        ATCharacter commandToken[AT_COMMAND_TOKEN_MAX_SIZE + 1];
+        uint8_t commandTokenIndex;
+        ATCharacter numberToken[AT_NUMBER_TOKEN_MAX_SIZE + 1];
+        uint8_t numberTokenIndex;
+        uint8_t prefixIndex;
+        bool expectingLineEnd;
+        bool optionalPlusAllowed;
+        ATParserStatus lastStatus;
     };
 
     struct ATCommandStruct {
@@ -39,7 +58,9 @@ extern "C" {
 
     extern ATCommandParser atCommandParserSingleton;
     extern ATCommand atCommandSingleton;
-    
+
+    void AT_Parser_Init(ATCommandParser *me, const ATCommandParserConfig *config);
+
     void AT_Idle(ATCommandParser *me, ATCharacter currentCharacter);
     void AT_InitialParse(ATCommandParser *me, ATCharacter currentCharacter);
     void AT_CommandParse(ATCommandParser *me, ATCharacter currentCharacter);
@@ -49,6 +70,7 @@ extern "C" {
     void AT_Error(ATCommandParser *me, ATCharacter currentCharacter);
     void AT_Reset(ATCommandParser *me, ATCharacter currentCharacter);
 
+    ATParserStatus AT_TickerWithStatus(ATCommandParser *me, ATCharacter currentCharacter);
     void AT_Ticker(ATCommandParser *me, ATCharacter currentCharacter);
 
 
