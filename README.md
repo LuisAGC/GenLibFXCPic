@@ -6,14 +6,14 @@ GenLibFXCPic is a collection of reusable embedded C modules for PIC and other ba
 
 | Module | Description |
 |---|---|
-| [`millis/`](millis/) | Arduino-style 32-bit millisecond counter driven by `updateMillis()` from a periodic timer |
+| [`millis/`](millis/) | Arduino-style 32-bit millisecond counter driven by `updateMillis()` from a periodic timer. See the [millis module README](millis/README.md) |
 | [`button/`](button/) | Debounced button state machine with short-press, long-press, and release callbacks. See the [button module README](button/README.md) |
-| [`led/`](led/) | LED state machine supporting on, off, toggle, and finite or indefinite pulse events |
-| [`clicker/`](clicker/) | Single-, double-, and triple-click recognition state machine |
+| [`led/`](led/) | LED state machine supporting on, off, toggle, and finite or indefinite pulse events. See the [led module README](led/README.md) |
+| [`clicker/`](clicker/) | Single-, double-, and triple-click recognition state machine. See the [clicker module README](clicker/README.md) |
 | [`keypad/`](keypad/) | Debounced keypad scanner that reports the physical key through a callback. See the [keypad module README](keypad/README.md) |
-| [`at_command_parser/`](at_command_parser/) | Character-by-character parser for commands, modifiers, and numeric data; currently requires a matching `at_commands.h` definition, not included by this repository |
-| [`i2c_lcd_dma/`](i2c_lcd_dma/) | Buffered I2C 4-bit LCD API that accumulates characters and commands for the target firmware to send |
-| [`PCD8544/`](PCD8544/) | PCD8544/Nokia 5110 display driver with user-provided SPI, GPIO, reset, and chip-select functions |
+| [`at_command_parser/`](at_command_parser/) | Character-by-character parser for commands, modifiers, and numeric data. See the [at_command_parser module README](at_command_parser/README.md) |
+| [`i2c_lcd_dma/`](i2c_lcd_dma/) | Buffered I2C 4-bit LCD API that accumulates characters and commands for the target firmware to send. See the [i2c_lcd_dma module README](i2c_lcd_dma/README.md) |
+| [`PCD8544/`](PCD8544/) | PCD8544/Nokia 5110 display driver with user-provided SPI, GPIO, reset, and chip-select functions. See the [PCD8544 module README](PCD8544/README.md) |
 
 ## Integrating a Module
 
