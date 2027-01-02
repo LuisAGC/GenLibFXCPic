@@ -58,13 +58,26 @@ void Timer1ms_ISR(void)
 
 Configure the timer and module separately: for example, a `20`-tick stabilization period is `20 ms` when `Button_Tick()` runs every `1 ms`, but `100 ms` when it runs every `5 ms`.
 
+## Build
+
+The repository now includes optional local build definitions for host-side compilation and validation:
+
+- **CMake** (`CMakeLists.txt`):
+  - Configure: `cmake -S . -B build`
+  - Build: `cmake --build build`
+- **Make** (`Makefile`):
+  - Build: `make`
+  - Clean: `make clean`
+
+These builds produce a static library (`libgenlibfxcpic.a`) and compile all module sources.
+
 ## Repository Conventions
 
 - Modules are generally small, self-contained C units with C++ guards.
 - Most state machines are intended to be called periodically from a timer task or interrupt service routine.
 - Heap allocation is not assumed by the library at repository level.
 - An RTOS is not required; application timer callbacks or tasks supply the module heartbeat.
-- No repository-level build system or toolchain is provided. Copy or add the selected module's `.h` and `.c` files to your firmware project.
+- Host-side CMake and Make builds are provided for local validation, while module integration in firmware projects remains source-based.
 
 ## License
 
